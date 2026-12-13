@@ -2,6 +2,10 @@ package gay.`object`.hexdebug.networking.msg
 
 import at.petrak.hexcasting.api.casting.eval.ExecutionClientView
 import at.petrak.hexcasting.api.casting.eval.ResolvedPatternType
+import at.petrak.hexcasting.api.casting.iota.Iota
+import at.petrak.hexcasting.api.casting.iota.IotaType
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.NbtOps
 import net.minecraft.network.FriendlyByteBuf
 
 /**
@@ -12,13 +16,21 @@ data class MsgEvaluatorClientInfoS2C(val threadId: Int?, val info: ExecutionClie
     companion object : HexDebugMessageCompanion<MsgEvaluatorClientInfoS2C> {
         override val type = MsgEvaluatorClientInfoS2C::class.java
 
+        private fun readIota(buf: FriendlyByteBuf): Iota? =
+            buf.readNbt()?.let { IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, it).result().orElse(null) }
+
+        private fun writeIota(buf: FriendlyByteBuf, iota: Iota) {
+            val tag = IotaType.TYPED_CODEC.encodeStart(NbtOps.INSTANCE, iota).result().orElse(null) as? CompoundTag
+            buf.writeNbt(tag)
+        }
+
         override fun decode(buf: FriendlyByteBuf) = MsgEvaluatorClientInfoS2C(
             threadId = buf.readNullable(FriendlyByteBuf::readInt),
             info = ExecutionClientView(
                 isStackClear = buf.readBoolean(),
                 resolutionType = buf.readEnum(ResolvedPatternType::class.java),
-                stackDescs = buf.readList(FriendlyByteBuf::readNbt).filterNotNull(),
-                ravenmind = buf.readNullable(FriendlyByteBuf::readNbt),
+                stackDescs = buf.readList(::readIota).filterNotNull(),
+                ravenmind = buf.readNullable(::readIota),
             ),
         )
 
@@ -27,8 +39,8 @@ data class MsgEvaluatorClientInfoS2C(val threadId: Int?, val info: ExecutionClie
             info.apply {
                 buf.writeBoolean(isStackClear)
                 buf.writeEnum(resolutionType)
-                buf.writeCollection(stackDescs, FriendlyByteBuf::writeNbt)
-                buf.writeNullable(ravenmind, FriendlyByteBuf::writeNbt)
+                buf.writeCollection(stackDescs, ::writeIota)
+                buf.writeNullable(ravenmind, ::writeIota)
             }
         }
     }

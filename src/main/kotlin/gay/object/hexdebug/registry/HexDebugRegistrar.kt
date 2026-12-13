@@ -2,10 +2,10 @@ package gay.`object`.hexdebug.registry
 
 import dev.architectury.platform.Platform
 import gay.`object`.hexdebug.HexDebug
-import net.fabricmc.api.EnvType
 import net.minecraft.core.Registry
 import net.minecraft.resources.ResourceKey
 import net.minecraft.resources.ResourceLocation
+import net.neoforged.api.distmarker.Dist
 
 typealias RegistrarEntry<T> = HexDebugRegistrar<T>.Entry<out T>
 
@@ -30,7 +30,7 @@ abstract class HexDebugRegistrar<T : Any>(
         for (entry in entries) {
             registerer(entry.id, entry.value)
         }
-        if (Platform.getEnv() == EnvType.CLIENT) {
+        if (Platform.getEnv() == Dist.CLIENT) {
             initClient()
         }
     }

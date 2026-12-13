@@ -12,11 +12,13 @@ import gay.`object`.hexdebug.core.api.debugging.DebuggableBlock
 import gay.`object`.hexdebug.core.api.debugging.env.SimplePlayerBasedDebugEnv
 import gay.`object`.hexdebug.core.api.exceptions.DebugException
 import gay.`object`.hexdebug.items.base.*
+import gay.`object`.hexdebug.registry.HexDebugDataComponents
 import gay.`object`.hexdebug.utils.asItemPredicate
 import gay.`object`.hexdebug.utils.getWrapping
 import gay.`object`.hexdebug.utils.otherHand
 import gay.`object`.hexdebug.utils.styledHoverName
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -27,14 +29,12 @@ import net.minecraft.world.InteractionResultHolder
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Rarity
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.item.enchantment.EnchantmentHelper
 import net.minecraft.world.item.enchantment.Enchantments
 import net.minecraft.world.level.Level
 import org.eclipse.lsp4j.debug.*
-import kotlin.math.max
 
 class DebuggerItem(
     properties: Properties,
@@ -48,21 +48,12 @@ class DebuggerItem(
 
     override fun isFoil(stack: ItemStack) = false
 
-    override fun getRarity(stack: ItemStack) = if (isQuenched) Rarity.RARE else Rarity.UNCOMMON
-
-    override fun getDefaultInstance() = applyDefaults(ItemStack(this))
-
     // TODO: this doesn't give the advancement until after it's taken out of the table
     override fun onCraftedBy(stack: ItemStack, level: Level, player: Player) {
-        applyDefaults(stack)
-    }
-
-    private fun applyDefaults(stack: ItemStack) = stack.also {
-        val enchantments = EnchantmentHelper.getEnchantments(stack)
-        enchantments.compute(Enchantments.BANE_OF_ARTHROPODS) { _, level ->
-            max(level ?: 0, if (isQuenched) 2 else 1)
+        val enchant = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.BANE_OF_ARTHROPODS)
+        EnchantmentHelper.updateEnchantments(stack) { mutable ->
+            mutable.upgrade(enchant, if (isQuenched) 2 else 1)
         }
-        EnchantmentHelper.setEnchantments(enchantments, stack)
     }
 
     override fun useOn(context: UseOnContext): InteractionResult {
@@ -84,7 +75,7 @@ class DebuggerItem(
         }
 
         return debuggable.startDebugging(context, threadId).also {
-            if (it.shouldAwardStats()) {
+            if (it.indicateItemUse()) {
                 val stat = Stats.ITEM_USED[this]
                 player.awardStat(stat)
             }
@@ -153,7 +144,7 @@ class DebuggerItem(
                 getHex(stack, serverLevel) ?: return InteractionResultHolder.fail(stack)
             } else {
                 val datumHolder = IXplatAbstractions.INSTANCE.findDataHolder(player.getItemInHand(usedHand.otherHand))
-                when (val iota = datumHolder?.readIota(serverLevel)) {
+                when (val iota = datumHolder?.readIota()) {
                     is ListIota -> iota.list.toList()
                     else -> null
                 }
@@ -191,14 +182,14 @@ class DebuggerItem(
 
     override fun appendHoverText(
         stack: ItemStack,
-        level: Level?,
+        context: TooltipContext,
         tooltipComponents: MutableList<Component>,
         isAdvanced: TooltipFlag,
     ) {
         if (isQuenched) {
             tooltipComponents.add(displayThread(null, getThreadId(stack)))
         }
-        super.appendHoverText(stack, level, tooltipComponents, isAdvanced)
+        super.appendHoverText(stack, context, tooltipComponents, isAdvanced)
     }
 
     // always allow shift, only allow ctrl if quenched
@@ -217,9 +208,9 @@ class DebuggerItem(
     val noIconsInstance get() = ItemStack(this).also { setHideIcons(it, true) }
 
     @Suppress("SameParameterValue")
-    private fun setHideIcons(stack: ItemStack, value: Boolean) = stack.putBoolean(HIDE_ICONS_TAG, value)
+    private fun setHideIcons(stack: ItemStack, value: Boolean) = stack.set(HexDebugDataComponents.DEBUGGER_NO_ICONS.get(), value)
 
-    private fun getHideIcons(stack: ItemStack) = stack.getBoolean(HIDE_ICONS_TAG)
+    private fun getHideIcons(stack: ItemStack) = stack.getOrDefault(HexDebugDataComponents.DEBUGGER_NO_ICONS.get(), false)
 
     override fun getModelPredicates() = listOf(
         ModelPredicateEntry(DEBUG_STATE_PREDICATE) { stack, _, entity, _ ->
@@ -261,12 +252,12 @@ class DebuggerItem(
 
         private fun getStepMode(stack: ItemStack) = StepMode.entries.getWrapping(getStepModeIdx(stack))
 
-        private fun getStepModeIdx(stack: ItemStack) = stack.getInt(STEP_MODE_TAG)
+        private fun getStepModeIdx(stack: ItemStack) = stack.getOrDefault(HexDebugDataComponents.STEP_MODE.get(), 0)
 
         private fun rotateStepMode(stack: ItemStack, increase: Boolean): Component {
             val idx = getStepModeIdx(stack) + (if (increase) 1 else -1)
             val mode = StepMode.entries.getWrapping(idx)
-            stack.putInt(STEP_MODE_TAG, mode.ordinal)
+            stack.set(HexDebugDataComponents.STEP_MODE.get(), mode.ordinal)
             return "hexdebug.tooltip.debugger.step_mode.${mode.name.lowercase()}".asTranslatedComponent
         }
     }

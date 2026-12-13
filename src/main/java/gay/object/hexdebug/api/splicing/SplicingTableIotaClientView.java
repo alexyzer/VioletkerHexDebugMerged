@@ -6,6 +6,7 @@ import at.petrak.hexcasting.api.casting.iota.IotaType;
 import at.petrak.hexcasting.common.lib.hex.HexIotaTypes;
 import gay.object.hexdebug.utils.ExtensionsKt;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
@@ -56,7 +57,7 @@ public record SplicingTableIotaClientView(
         int depth
     ) {
         this(
-            IotaType.serialize(iota),
+            (CompoundTag) IotaType.TYPED_CODEC.encodeStart(NbtOps.INSTANCE, iota).getOrThrow(),
             ExtensionsKt.displayWithPatternName(iota, env),
             ExtensionsKt.toHexpatternSource(iota, env),
             index,
@@ -66,7 +67,7 @@ public record SplicingTableIotaClientView(
 
     @Nullable
     public Tag getData() {
-        return tag.get(HexIotaTypes.KEY_DATA);
+        return tag.contains("data") ? tag.get("data") : tag;
     }
 
     @ApiStatus.Internal
@@ -74,7 +75,7 @@ public record SplicingTableIotaClientView(
     public static SplicingTableIotaClientView subIota(@NotNull CompoundTag tag) {
         return new SplicingTableIotaClientView(
             tag,
-            IotaType.getDisplay(tag),
+            IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, tag).result().map(Iota::display).orElse(Component.empty()),
             "",
             0,
             0,

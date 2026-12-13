@@ -12,11 +12,8 @@ import gay.`object`.hexdebug.registry.HexDebugBlockEntities
 import gay.`object`.hexdebug.utils.asItemPredicate
 import gay.`object`.hexdebug.utils.isNotEmpty
 import gay.`object`.hexdebug.utils.styledHoverName
-import net.minecraft.core.NonNullList
-import net.minecraft.nbt.CompoundTag
-import net.minecraft.nbt.Tag
+import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
-import net.minecraft.world.ContainerHelper
 import net.minecraft.world.entity.SlotAccess
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.ClickAction
@@ -24,15 +21,15 @@ import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
-import net.minecraft.world.level.Level
+import net.minecraft.world.item.component.ItemContainerContents
 import net.minecraft.world.level.block.Block
 
 class FocusHolderBlockItem(block: Block, properties: Properties) :
     BlockItem(block, properties), IotaHolderItem, ItemPredicateProvider
 {
-    override fun readIotaTag(stack: ItemStack): CompoundTag? {
+    override fun readIota(stack: ItemStack): Iota? {
         val (iotaStack, iotaHolder) = stack.getIotaStack()
-        return iotaHolder?.readIotaTag(iotaStack)
+        return iotaHolder?.readIota(iotaStack)
     }
 
     override fun writeable(stack: ItemStack): Boolean {
@@ -55,7 +52,7 @@ class FocusHolderBlockItem(block: Block, properties: Properties) :
 
     override fun appendHoverText(
         stack: ItemStack,
-        level: Level?,
+        context: TooltipContext,
         tooltipComponents: MutableList<Component>,
         isAdvanced: TooltipFlag
     ) {
@@ -122,30 +119,19 @@ class FocusHolderBlockItem(block: Block, properties: Properties) :
     companion object {
         val HAS_ITEM = HexDebug.id("has_item")
 
-        val ItemStack.hasIotaStack get() = getBlockEntityData(this)
-            ?.getList("Items", Tag.TAG_COMPOUND)
-            ?.let { it.size > 0 }
-            ?: false
+        val ItemStack.hasIotaStack get() = get(DataComponents.CONTAINER)?.nonEmptyItems()?.any() == true
 
         fun ItemStack.getIotaStack(): Pair<ItemStack, IotaHolderItem?> {
-            val blockEntityTag = getBlockEntityData(this) ?: CompoundTag()
-
-            val containerStacks = NonNullList.withSize(1, ItemStack.EMPTY)
-            ContainerHelper.loadAllItems(blockEntityTag, containerStacks)
-
-            val iotaStack = containerStacks.first()
+            val iotaStack = get(DataComponents.CONTAINER)?.copyOne() ?: ItemStack.EMPTY
             return Pair(iotaStack, iotaStack.item as? IotaHolderItem)
         }
 
         fun ItemStack.setIotaStack(iotaStack: ItemStack): ItemStack {
-            val tag = if (iotaStack.isEmpty) {
-                CompoundTag()
+            if (iotaStack.isEmpty) {
+                remove(DataComponents.CONTAINER)
             } else {
-                val containerStacks = NonNullList.of(ItemStack.EMPTY, iotaStack)
-                ContainerHelper.saveAllItems(getBlockEntityData(this) ?: CompoundTag(), containerStacks)
+                set(DataComponents.CONTAINER, ItemContainerContents.fromItems(listOf(iotaStack)))
             }
-
-            setBlockEntityData(this, HexDebugBlockEntities.FOCUS_HOLDER.value, tag)
             return this
         }
     }

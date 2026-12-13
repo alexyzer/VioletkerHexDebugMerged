@@ -1,35 +1,40 @@
 package gay.`object`.hexdebug.recipes
 
-import com.google.gson.JsonObject
+import com.mojang.serialization.Codec
+import com.mojang.serialization.MapCodec
+import com.mojang.serialization.codecs.RecordCodecBuilder
 import gay.`object`.hexdebug.items.FocusHolderBlockItem.Companion.hasIotaStack
 import gay.`object`.hexdebug.items.FocusHolderBlockItem.Companion.setIotaStack
 import gay.`object`.hexdebug.registry.HexDebugBlocks
 import gay.`object`.hexdebug.registry.HexDebugRecipeSerializers
-import net.minecraft.core.NonNullList
-import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.util.GsonHelper
-import net.minecraft.world.inventory.CraftingContainer
+import net.minecraft.network.RegistryFriendlyByteBuf
+import net.minecraft.network.codec.ByteBufCodecs
+import net.minecraft.network.codec.StreamCodec
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.CraftingBookCategory
-import net.minecraft.world.item.crafting.Ingredient
+import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.item.crafting.RecipeSerializer
 import net.minecraft.world.item.crafting.ShapedRecipe
+import net.minecraft.world.item.crafting.ShapedRecipePattern
 import net.minecraft.world.level.Level
 
 class FocusHolderFillingShapedRecipe(
-    id: ResourceLocation,
     group: String,
     category: CraftingBookCategory,
-    width: Int,
-    height: Int,
-    recipeItems: NonNullList<Ingredient>,
-    result: ItemStack,
+    val recipePattern: ShapedRecipePattern,
     val resultInner: ItemStack,
     showNotification: Boolean,
-) : ShapedRecipe(id, group, category, width, height, recipeItems, result, showNotification) {
-    override fun matches(container: CraftingContainer, level: Level): Boolean {
-        if (!super.matches(container, level)) return false
-        for (ingredient in container.items) {
+) : ShapedRecipe(
+    group,
+    category,
+    recipePattern,
+    ItemStack(HexDebugBlocks.FOCUS_HOLDER.item).setIotaStack(resultInner),
+    showNotification,
+) {
+    override fun matches(input: CraftingInput, level: Level): Boolean {
+        if (!super.matches(input, level)) return false
+        for (i in 0 until input.size()) {
+            val ingredient = input.getItem(i)
             // don't allow filling a holder that's already filled
             if (ingredient.`is`(HexDebugBlocks.FOCUS_HOLDER.item) && ingredient.hasIotaStack) {
                 return false
@@ -38,42 +43,35 @@ class FocusHolderFillingShapedRecipe(
         return true
     }
 
-    override fun getSerializer() = HexDebugRecipeSerializers.FOCUS_HOLDER_FILLING_SHAPED.value
+    override fun getSerializer(): RecipeSerializer<*> = HexDebugRecipeSerializers.FOCUS_HOLDER_FILLING_SHAPED.value
 
-    companion object {
-        private fun fromShapedRecipe(recipe: ShapedRecipe, resultInner: ItemStack): FocusHolderFillingShapedRecipe {
-            return recipe.run {
-                FocusHolderFillingShapedRecipe(
-                    id = id,
-                    group = group,
-                    category = category(),
-                    width = width,
-                    height = height,
-                    recipeItems = ingredients,
-                    result = ItemStack(HexDebugBlocks.FOCUS_HOLDER.item).setIotaStack(resultInner),
-                    resultInner = resultInner,
-                    showNotification = showNotification(),
-                )
+    class Serializer : RecipeSerializer<FocusHolderFillingShapedRecipe> {
+        override fun codec(): MapCodec<FocusHolderFillingShapedRecipe> = CODEC
+
+        override fun streamCodec(): StreamCodec<RegistryFriendlyByteBuf, FocusHolderFillingShapedRecipe> = STREAM_CODEC
+
+        companion object {
+            private val CATEGORY_STREAM_CODEC: StreamCodec<RegistryFriendlyByteBuf, CraftingBookCategory> =
+                ByteBufCodecs.VAR_INT.map({ CraftingBookCategory.entries[it] }, CraftingBookCategory::ordinal).cast()
+
+            val CODEC: MapCodec<FocusHolderFillingShapedRecipe> = RecordCodecBuilder.mapCodec { instance ->
+                instance.group(
+                    Codec.STRING.optionalFieldOf("group", "").forGetter(ShapedRecipe::getGroup),
+                    CraftingBookCategory.CODEC.fieldOf("category").orElse(CraftingBookCategory.MISC).forGetter(ShapedRecipe::category),
+                    ShapedRecipePattern.MAP_CODEC.forGetter(FocusHolderFillingShapedRecipe::recipePattern),
+                    ItemStack.STRICT_CODEC.fieldOf("result_inner").forGetter(FocusHolderFillingShapedRecipe::resultInner),
+                    Codec.BOOL.optionalFieldOf("show_notification", true).forGetter(ShapedRecipe::showNotification),
+                ).apply(instance, ::FocusHolderFillingShapedRecipe)
             }
-        }
-    }
 
-    class Serializer : ShapedRecipe.Serializer() {
-        override fun fromJson(recipeId: ResourceLocation, json: JsonObject): ShapedRecipe {
-            val recipe = super.fromJson(recipeId, json)
-            val resultInner = itemStackFromJson(GsonHelper.getAsJsonObject(json, "result_inner"))
-            return fromShapedRecipe(recipe, resultInner)
-        }
-
-        override fun fromNetwork(recipeId: ResourceLocation, buf: FriendlyByteBuf): ShapedRecipe {
-            val recipe = super.fromNetwork(recipeId, buf)
-            val resultInner = buf.readItem()
-            return fromShapedRecipe(recipe, resultInner)
-        }
-
-        override fun toNetwork(buf: FriendlyByteBuf, recipe: ShapedRecipe) {
-            super.toNetwork(buf, recipe)
-            buf.writeItem((recipe as FocusHolderFillingShapedRecipe).resultInner)
+            val STREAM_CODEC: StreamCodec<RegistryFriendlyByteBuf, FocusHolderFillingShapedRecipe> = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, ShapedRecipe::getGroup,
+                CATEGORY_STREAM_CODEC, ShapedRecipe::category,
+                ShapedRecipePattern.STREAM_CODEC, FocusHolderFillingShapedRecipe::recipePattern,
+                ItemStack.STREAM_CODEC, FocusHolderFillingShapedRecipe::resultInner,
+                ByteBufCodecs.BOOL, ShapedRecipe::showNotification,
+                ::FocusHolderFillingShapedRecipe,
+            )
         }
     }
 }

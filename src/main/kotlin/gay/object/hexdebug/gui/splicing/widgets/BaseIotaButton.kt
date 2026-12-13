@@ -8,6 +8,7 @@ import gay.`object`.hexdebug.HexDebug
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRenderer
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRenderers
 import gay.`object`.hexdebug.api.splicing.SplicingTableIotaClientView
+import gay.`object`.hexdebug.utils.getIotaTypeFromTag
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import java.util.*
@@ -43,7 +44,7 @@ abstract class BaseIotaButton(x: Int, y: Int) : HexagonButton(
                 renderer.render(guiGraphics, mouseX, mouseY, partialTick)
                 tooltip = renderer.tooltip
             } catch (e: Exception) {
-                HexDebug.LOGGER.error("Caught exception while rendering ${renderer.type.typeName().string}", e)
+                HexDebug.LOGGER.error("Caught exception while rendering ${HexIotaTypes.REGISTRY.getKey(renderer.type)}", e)
                 this.renderer = null
             }
         }
@@ -59,7 +60,7 @@ abstract class BaseIotaButton(x: Int, y: Int) : HexagonButton(
         // don't enable the button or display anything if this index is out of range
         val iotaView = iotaView ?: return
 
-        val iotaType = IotaType.getTypeFromTag(iotaView.tag) ?: HexIotaTypes.GARBAGE
+        val iotaType = getIotaTypeFromTag(iotaView.tag) ?: HexIotaTypes.GARBAGE.get()
 
         active = true
 
@@ -75,7 +76,7 @@ abstract class BaseIotaButton(x: Int, y: Int) : HexagonButton(
             renderer?.tooltip = renderer?.createTooltip()
             this.renderer = renderer
         } catch (e: Exception) {
-            HexDebug.LOGGER.error("Caught exception while preparing renderer for ${iotaType.typeName().string}", e)
+            HexDebug.LOGGER.error("Caught exception while preparing renderer for ${HexIotaTypes.REGISTRY.getKey(iotaType)}", e)
             renderer = null
         }
     }

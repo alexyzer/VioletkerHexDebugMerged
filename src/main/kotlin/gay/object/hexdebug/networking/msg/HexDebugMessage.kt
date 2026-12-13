@@ -2,11 +2,11 @@ package gay.`object`.hexdebug.networking.msg
 
 import dev.architectury.networking.NetworkChannel
 import dev.architectury.networking.NetworkManager.PacketContext
+import dev.architectury.utils.Env
 import gay.`object`.hexdebug.HexDebug
 import gay.`object`.hexdebug.networking.HexDebugNetworking
 import gay.`object`.hexdebug.networking.handler.applyOnClient
 import gay.`object`.hexdebug.networking.handler.applyOnServer
-import net.fabricmc.api.EnvType
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.server.level.ServerPlayer
 import java.util.function.Supplier
@@ -38,15 +38,15 @@ sealed interface HexDebugMessageCompanion<T : HexDebugMessage> {
 
     fun apply(msg: T, supplier: Supplier<PacketContext>) {
         val ctx = supplier.get()
-        when (ctx.env) {
-            EnvType.SERVER, null -> {
+        when (ctx.environment) {
+            Env.SERVER, null -> {
                 HexDebug.LOGGER.debug("Server received packet from {}: {}", ctx.player.name.string, this)
                 when (msg) {
                     is HexDebugMessageC2S -> msg.applyOnServer(ctx)
                     else -> HexDebug.LOGGER.warn("Message not handled on server: {}", msg::class)
                 }
             }
-            EnvType.CLIENT -> {
+            Env.CLIENT -> {
                 HexDebug.LOGGER.debug("Client received packet: {}", this)
                 when (msg) {
                     is HexDebugMessageS2C -> msg.applyOnClient(ctx)

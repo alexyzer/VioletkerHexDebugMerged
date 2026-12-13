@@ -43,16 +43,11 @@ abstract class SplicingTableButton(
 
     override fun clicked(mouseX: Double, mouseY: Double) = isActive && visible && testHitbox(mouseX, mouseY)
 
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        visible = testVisible()
-        if (visible) {
-            isHovered = testHitbox(mouseX, mouseY)
-            renderWidget(guiGraphics, mouseX, mouseY, partialTick)
-            updateTooltip()
-        }
-    }
-
     override fun renderWidget(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
+        if (HexDebugClientConfig.config.splicingTableKeybinds.let { it.enabled && it.overrideVanillaArrowKeys }) {
+            updateFocus()
+        }
+        isHovered = isHovered && testHitbox(mouseX, mouseY)
         val (uOffset, vOffset) = when {
             !isActive -> Pair(uOffsetDisabled, vOffsetDisabled)
             isHovered -> Pair(uOffsetHovered, vOffsetHovered)
@@ -63,13 +58,8 @@ abstract class SplicingTableButton(
 
     override fun updateWidgetNarration(output: NarrationElementOutput) = defaultButtonNarrationText(output)
 
-    open fun reload() {}
-
-    override fun updateTooltip() {
-        if (HexDebugClientConfig.config.splicingTableKeybinds.let { it.enabled && it.overrideVanillaArrowKeys }) {
-            updateFocus()
-        }
-        super.updateTooltip()
+    open fun reload() {
+        visible = testVisible()
     }
 
     open fun updateFocus() {

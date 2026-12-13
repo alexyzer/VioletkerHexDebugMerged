@@ -33,6 +33,7 @@ class MediaBar(
     private val fullness get() = if (maxMedia > 0) media.toDouble() / maxMedia else 0.0
 
     override fun renderWidget(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
+        updateMediaTooltip()
         if (media > 0 && maxMedia > 0) {
             val visibleHeight = ceil(height * fullness).toInt().coerceIn(0, height)
             val yOffset = height - visibleHeight
@@ -48,7 +49,7 @@ class MediaBar(
         }
     }
 
-    override fun updateTooltip() {
+    private fun updateMediaTooltip() {
         // stolen from ItemMediaHolder
         // FIXME: i don't think this is the right way to do this :/
         tooltip = if (maxMedia > 0) {
@@ -71,7 +72,6 @@ class MediaBar(
                     .asTranslatedComponent(mediamount, maxCapacity, percentFull)
             )
         } else null
-        super.updateTooltip()
     }
 
     // TODO: implement?

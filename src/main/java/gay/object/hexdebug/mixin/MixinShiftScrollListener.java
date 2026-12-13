@@ -36,8 +36,8 @@ public abstract class MixinShiftScrollListener {
     }
 
     // TODO: the duplicated logic here feels nasty, but everything else I tried had issues with remapping
-    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void hexdebug$preferOffhandIfNotDebugging(double delta, boolean needsSneaking, CallbackInfoReturnable<Boolean> cir) {
+    @Inject(method = "onScroll(DZZ)Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private static void hexdebug$preferOffhandIfNotDebugging(double delta, boolean needsSneaking, boolean allowInverting, CallbackInfoReturnable<Boolean> cir) {
         var player = Minecraft.getInstance().player;
         if (
             // onScroll preconditions

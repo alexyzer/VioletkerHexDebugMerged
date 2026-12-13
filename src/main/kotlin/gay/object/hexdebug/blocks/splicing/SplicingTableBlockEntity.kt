@@ -6,8 +6,8 @@ import at.petrak.hexcasting.api.addldata.ADMediaHolder
 import at.petrak.hexcasting.api.block.HexBlockEntity
 import at.petrak.hexcasting.api.casting.ParticleSpray
 import at.petrak.hexcasting.api.casting.eval.ResolvedPatternType
-import at.petrak.hexcasting.api.casting.eval.SpecialPatterns
 import at.petrak.hexcasting.api.casting.eval.vm.CastingVM
+import at.petrak.hexcasting.common.lib.hex.HexActions
 import at.petrak.hexcasting.api.casting.iota.Iota
 import at.petrak.hexcasting.api.casting.iota.IotaType
 import at.petrak.hexcasting.api.casting.iota.ListIota
@@ -36,8 +36,12 @@ import gay.`object`.hexdebug.utils.setPropertyIfChanged
 import gay.`object`.hexdebug.utils.sigsEqual
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.HolderLookup
+import net.minecraft.core.component.DataComponentMap
+import net.minecraft.core.component.DataComponents
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.ListTag
+import net.minecraft.nbt.NbtOps
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -119,7 +123,7 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     fun getList(level: ServerLevel) =
-        listHolder?.let { it.readIota(level) as? ListIota }?.list
+        listHolder?.let { it.readIota() as? ListIota }?.list
 
     // for use by actions
     // can't be called setSelection because that conflicts with the property setter
@@ -133,8 +137,8 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
         clampView(level)
     }
 
-    override fun loadModData(tag: CompoundTag) {
-        ContainerHelper.loadAllItems(tag, stacks)
+    override fun loadModData(tag: CompoundTag, registries: HolderLookup.Provider) {
+        ContainerHelper.loadAllItems(tag, stacks, registries)
         media = tag.getLong("media")
         selection = Selection.fromRawIndices(
             from = tag.getInt("selectionFrom", -1),
@@ -142,19 +146,25 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
         )
         viewStartIndex = tag.getInt("viewStartIndex")
         hexTag = tag.get("hex")?.asList
-        pigment = tag.get("pigment")?.asCompound?.let(FrozenPigment::fromNBT)
-        customNameInner = tag.get("CustomName")?.asString?.let(Component.Serializer::fromJson)
+        pigment = tag.get("pigment")?.asCompound?.let {
+            FrozenPigment.CODEC.parse(NbtOps.INSTANCE, it).result().orElse(null)
+        }
+        customNameInner = tag.get("CustomName")?.asString?.let { Component.Serializer.fromJson(it, registries) }
     }
 
-    override fun saveModData(tag: CompoundTag) {
-        ContainerHelper.saveAllItems(tag, stacks)
+    override fun saveModData(tag: CompoundTag, registries: HolderLookup.Provider) {
+        ContainerHelper.saveAllItems(tag, stacks, registries)
         tag.putLong("media", media)
         tag.putInt("selectionFrom", selection?.from ?: -1)
         tag.putInt("selectionTo", selection?.to ?: -1)
         tag.putInt("viewStartIndex", viewStartIndex)
         hexTag?.let { tag.put("hex", it) }
-        pigment?.let { tag.put("pigment", it.serializeToNBT()) }
-        customNameInner?.let { tag.putString("CustomName", Component.Serializer.toJson(it)) }
+        pigment?.let {
+            FrozenPigment.CODEC.encodeStart(NbtOps.INSTANCE, it).result().ifPresent { encoded ->
+                tag.put("pigment", encoded)
+            }
+        }
+        customNameInner?.let { tag.putString("CustomName", Component.Serializer.toJson(it, registries)) }
     }
 
     // MenuProvider
@@ -242,12 +252,14 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
         var depth = 0
         SplicingTableClientView(
             list = list?.mapIndexed { index, iota ->
-                if ((iota as? PatternIota)?.pattern.sigsEqual(SpecialPatterns.RETROSPECTION)) depth--
+                if ((iota as? PatternIota)?.pattern.sigsEqual(HexActions.CLOSE_PAREN.value().prototype)) depth--
                 val view = SplicingTableIotaClientView(iota, env, index, depth)
-                if ((iota as? PatternIota)?.pattern.sigsEqual(SpecialPatterns.INTROSPECTION)) depth++
+                if ((iota as? PatternIota)?.pattern.sigsEqual(HexActions.OPEN_PAREN.value().prototype)) depth++
                 view
             },
-            clipboard = clipboard?.let { IotaType.serialize(it) },
+            clipboard = clipboard?.let {
+                IotaType.TYPED_CODEC.encodeStart(NbtOps.INSTANCE, it).result().orElse(null) as? CompoundTag
+            },
             isListWritable = listWriter != null,
             isClipboardWritable = clipboardWriter != null,
             isEnlightened = enlightened,
@@ -433,11 +445,11 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     fun getHex(level: ServerLevel): List<Iota>? =
-        hexTag?.map { IotaType.deserialize(it.asCompound, level) }
+        hexTag?.mapNotNull { IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, it).result().orElse(null) }
 
     fun setHex(hex: List<Iota>?) {
         hexTag = hex?.asSequence()
-            ?.map { IotaType.serialize(it) }
+            ?.mapNotNull { IotaType.TYPED_CODEC.encodeStart(NbtOps.INSTANCE, it).result().orElse(null) }
             ?.toCollection(ListTag())
     }
 
@@ -519,7 +531,17 @@ class SplicingTableBlockEntity(pos: BlockPos, state: BlockState) :
 
     // ADIotaHolder
 
-    override fun readIotaTag() = listHolder?.readIotaTag()
+    override fun collectImplicitComponents(components: DataComponentMap.Builder) {
+        super.collectImplicitComponents(components)
+        customName?.let { components.set(DataComponents.CUSTOM_NAME, it) }
+    }
+
+    override fun applyImplicitComponents(componentInput: DataComponentInput) {
+        super.applyImplicitComponents(componentInput)
+        customName = componentInput.get(DataComponents.CUSTOM_NAME)
+    }
+
+    override fun readIota() = listHolder?.readIota()
 
     override fun writeIota(iota: Iota?, simulate: Boolean): Boolean {
         val success = listHolder?.writeIota(iota, simulate) ?: false

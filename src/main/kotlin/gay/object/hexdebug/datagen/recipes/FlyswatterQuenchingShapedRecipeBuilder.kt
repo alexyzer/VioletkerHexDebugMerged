@@ -1,36 +1,45 @@
 package gay.`object`.hexdebug.datagen.recipes
 
-import com.google.gson.JsonObject
-import gay.`object`.hexdebug.registry.HexDebugRecipeSerializers
-import net.minecraft.data.recipes.FinishedRecipe
+import gay.`object`.hexdebug.recipes.FlyswatterQuenchingShapedRecipe
+import net.minecraft.advancements.AdvancementHolder
 import net.minecraft.data.recipes.RecipeCategory
+import net.minecraft.data.recipes.RecipeOutput
 import net.minecraft.data.recipes.ShapedRecipeBuilder
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.item.crafting.Recipe
+import net.minecraft.world.item.crafting.ShapedRecipe
 import net.minecraft.world.level.ItemLike
-import java.util.function.Consumer
+import net.neoforged.neoforge.common.conditions.ICondition
 
 class FlyswatterQuenchingShapedRecipeBuilder(
     category: RecipeCategory,
     result: ItemLike,
     count: Int = 1,
 ) : ShapedRecipeBuilder(category, result, count) {
-    override fun save(finishedRecipeConsumer: Consumer<FinishedRecipe>, recipeId: ResourceLocation) {
-        super.save({ finishedRecipeConsumer.accept(Result(it)) }, recipeId)
-    }
+    override fun save(recipeOutput: RecipeOutput, id: ResourceLocation) {
+        val wrapped = object : RecipeOutput {
+            override fun accept(
+                recipeId: ResourceLocation,
+                recipe: Recipe<*>,
+                advancement: AdvancementHolder?,
+                vararg conditions: ICondition,
+            ) {
+                if (recipe is ShapedRecipe) {
+                    val custom = FlyswatterQuenchingShapedRecipe(
+                        group = recipe.group,
+                        category = recipe.category(),
+                        recipePattern = recipe.pattern,
+                        resultStack = recipe.getResultItem(null),
+                        showNotification = recipe.showNotification(),
+                    )
+                    recipeOutput.accept(recipeId, custom, advancement, *conditions)
+                } else {
+                    recipeOutput.accept(recipeId, recipe, advancement, *conditions)
+                }
+            }
 
-    private class Result(private val inner: FinishedRecipe) : FinishedRecipe {
-        override fun getType() = HexDebugRecipeSerializers.FLYSWATTER_QUENCHING.value
-
-        override fun getId(): ResourceLocation = inner.id
-
-        override fun getAdvancementId() = inner.advancementId
-
-        override fun serializeRecipeData(json: JsonObject) {
-            inner.serializeRecipeData(json)
+            override fun advancement() = recipeOutput.advancement()
         }
-
-        override fun serializeAdvancement(): JsonObject? {
-            return inner.serializeAdvancement()
-        }
+        super.save(wrapped, id)
     }
 }

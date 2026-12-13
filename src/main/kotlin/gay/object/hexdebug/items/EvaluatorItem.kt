@@ -33,7 +33,7 @@ class EvaluatorItem(
 
         if (world.isClientSide) {
             if (player.isShiftKeyDown && evalStates[threadId] == EvalState.MODIFIED) {
-                player.playSound(HexSounds.STAFF_RESET, 1f, 1f)
+                player.playSound(HexSounds.STAFF_RESET.value(), 1f, 1f)
             }
             return InteractionResultHolder.success(itemStack)
         }
@@ -86,14 +86,14 @@ class EvaluatorItem(
 
     override fun appendHoverText(
         stack: ItemStack,
-        level: Level?,
+        context: TooltipContext,
         tooltipComponents: MutableList<Component>,
         isAdvanced: TooltipFlag,
     ) {
         if (isQuenched) {
             tooltipComponents.add(displayThread(null, getThreadId(stack)))
         }
-        super.appendHoverText(stack, level, tooltipComponents, isAdvanced)
+        super.appendHoverText(stack, context, tooltipComponents, isAdvanced)
     }
 
     // only allow shift+ctrl scrolling, and only if it's quenched

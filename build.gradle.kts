@@ -26,10 +26,15 @@ group = modGroupId
 
 repositories {
     mavenLocal()
+    mavenCentral()
     maven {
         name = "Kotlin for Forge"
         url = uri("https://thedarkcolour.github.io/KotlinForForge/")
         content { includeGroup("thedarkcolour") }
+    }
+    maven {
+        name = "TerraformersMC"
+        url = uri("https://maven.terraformersmc.com/releases")
     }
 }
 
@@ -41,6 +46,8 @@ java.toolchain.languageVersion.set(JavaLanguageVersion.of(21))
 kotlin.jvmToolchain(21)
 neoForge {
     version = neoVersion
+
+    accessTransformers.from(file("src/main/resources/META-INF/accesstransformer.cfg"))
 
     parchment {
         mappingsVersion = parchmentMappingsVersion
@@ -82,6 +89,17 @@ dependencies {
     implementation("org.eclipse.lsp4j:org.eclipse.lsp4j:$lsp4jVersion")
     implementation("org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc:$lsp4jVersion")
     implementation("org.eclipse.lsp4j:org.eclipse.lsp4j.debug:$lsp4jVersion")
+    implementation("io.ktor:ktor-network:3.0.0") {
+        exclude(group = "org.slf4j")
+    }
+    jarJar("org.eclipse.lsp4j:org.eclipse.lsp4j:$lsp4jVersion") { isTransitive = false }
+    jarJar("org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc:$lsp4jVersion") { isTransitive = false }
+    jarJar("org.eclipse.lsp4j:org.eclipse.lsp4j.debug:$lsp4jVersion") { isTransitive = false }
+    jarJar("org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc.debug:$lsp4jVersion") { isTransitive = false }
+    jarJar("io.ktor:ktor-network-jvm:3.0.0") { isTransitive = false }
+    jarJar("io.ktor:ktor-io-jvm:3.0.0") { isTransitive = false }
+    jarJar("io.ktor:ktor-utils-jvm:3.0.0") { isTransitive = false }
+    compileOnly("dev.emi:emi-neoforge:1.1.18+1.21.1:api")
     implementation("thedarkcolour:kotlinforforge-neoforge:5.3.0")
     implementation(fileTree(mapOf("dir" to "${rootProject.rootDir}/libs", "include" to "*.jar")))
 }

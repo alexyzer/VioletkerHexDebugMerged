@@ -5,8 +5,10 @@ import gay.`object`.hexdebug.splicing.Selection
 import gay.`object`.hexdebug.splicing.SplicingTableClientView
 import gay.`object`.hexdebug.splicing.readSelection
 import gay.`object`.hexdebug.splicing.writeSelection
+import net.minecraft.core.RegistryAccess
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.chat.Component
 
 /** The result of running a splicing table action on the server. */
 data class MsgSplicingTableNewDataS2C(
@@ -24,7 +26,7 @@ data class MsgSplicingTableNewDataS2C(
                     buf.readList {
                         SplicingTableIotaClientView(
                             buf.readNbt() ?: CompoundTag(),
-                            buf.readComponent(),
+                            Component.Serializer.fromJson(buf.readUtf(), RegistryAccess.EMPTY) ?: Component.empty(),
                             buf.readUtf(),
                             buf.readInt(),
                             buf.readInt(),
@@ -48,7 +50,7 @@ data class MsgSplicingTableNewDataS2C(
                 buf.writeNullable(list) { _, list ->
                     buf.writeCollection(list) { _, it ->
                         buf.writeNbt(it.tag)
-                        buf.writeComponent(it.display)
+                        buf.writeUtf(Component.Serializer.toJson(it.display, RegistryAccess.EMPTY))
                         buf.writeUtf(it.hexpatternSource)
                         buf.writeInt(it.index)
                         buf.writeInt(it.depth)

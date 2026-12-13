@@ -20,12 +20,8 @@ public class HexDebugMixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.equals("gay.object.hexdebug.mixin.MixinDatagenMain")) {
-            var shouldApply = System.getProperty("hexdebug.apply-datagen-mixin", "false").equals("true");
-            if (shouldApply) {
-                HexDebug.LOGGER.warn("Applying scuffed datagen mixin. This should not happen if not running datagen!");
-            }
-            return shouldApply;
+        if (mixinClassName.startsWith("gay.object.hexdebug.mixin.interop.emi.")) {
+            return net.neoforged.fml.loading.LoadingModList.get().getModFileById("emi") != null;
         }
         return true;
     }

@@ -3,6 +3,7 @@ package gay.`object`.hexdebug.items.base
 import at.petrak.hexcasting.api.utils.*
 import gay.`object`.hexdebug.config.HexDebugServerConfig
 import gay.`object`.hexdebug.core.api.HexDebugCoreAPI
+import gay.`object`.hexdebug.registry.HexDebugDataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.item.ItemStack
@@ -15,14 +16,12 @@ interface ShiftScrollable {
 
 // for items that can ctrl+shift+scroll through debug threads
 
-private const val THREAD_ID_TAG = "thread_id"
-
-fun getThreadId(stack: ItemStack) = stack.getInt(THREAD_ID_TAG)
+fun getThreadId(stack: ItemStack) = stack.getOrDefault(HexDebugDataComponents.THREAD_ID.get(), 0)
 
 fun rotateThreadId(caster: ServerPlayer, stack: ItemStack, increase: Boolean): Component {
     val threadId = (getThreadId(stack) + (if (increase) 1 else -1))
         .coerceIn(0 until HexDebugServerConfig.config.maxDebugThreads)
-    stack.putInt(THREAD_ID_TAG, threadId)
+    stack.set(HexDebugDataComponents.THREAD_ID.get(), threadId)
     return displayThread(caster, threadId)
 }
 

@@ -1,69 +1,72 @@
 package gay.`object`.hexdebug.recipes
 
-import com.google.gson.JsonObject
+import com.mojang.serialization.Codec
+import com.mojang.serialization.MapCodec
+import com.mojang.serialization.codecs.RecordCodecBuilder
 import gay.`object`.hexdebug.registry.HexDebugItems
 import gay.`object`.hexdebug.registry.HexDebugRecipeSerializers
-import net.minecraft.core.NonNullList
-import net.minecraft.core.RegistryAccess
-import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.world.inventory.CraftingContainer
+import net.minecraft.core.HolderLookup
+import net.minecraft.network.RegistryFriendlyByteBuf
+import net.minecraft.network.codec.ByteBufCodecs
+import net.minecraft.network.codec.StreamCodec
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.CraftingBookCategory
-import net.minecraft.world.item.crafting.Ingredient
+import net.minecraft.world.item.crafting.CraftingInput
+import net.minecraft.world.item.crafting.RecipeSerializer
 import net.minecraft.world.item.crafting.ShapedRecipe
+import net.minecraft.world.item.crafting.ShapedRecipePattern
 
 class FlyswatterQuenchingShapedRecipe(
-    id: ResourceLocation,
     group: String,
     category: CraftingBookCategory,
-    width: Int,
-    height: Int,
-    recipeItems: NonNullList<Ingredient>,
-    result: ItemStack,
+    val recipePattern: ShapedRecipePattern,
+    val resultStack: ItemStack,
     showNotification: Boolean,
-) : ShapedRecipe(id, group, category, width, height, recipeItems, result, showNotification) {
-    override fun assemble(container: CraftingContainer, registryAccess: RegistryAccess): ItemStack {
+) : ShapedRecipe(group, category, recipePattern, resultStack, showNotification) {
+    override fun assemble(input: CraftingInput, registries: HolderLookup.Provider): ItemStack {
         var original: ItemStack? = null
-        for (stack in container.items) {
+        for (i in 0 until input.size()) {
+            val stack = input.getItem(i)
             if (stack.`is`(HexDebugItems.DEBUGGER.value) || stack.`is`(HexDebugItems.EVALUATOR.value)) {
                 original = stack
                 break
             }
         }
 
-        return super.assemble(container, registryAccess).also {
-            it.tag = original?.tag?.copy()
+        return super.assemble(input, registries).also { result ->
+            original?.let { result.applyComponents(it.componentsPatch) }
         }
     }
 
-    override fun getSerializer() = HexDebugRecipeSerializers.FLYSWATTER_QUENCHING.value
+    override fun getSerializer(): RecipeSerializer<*> = HexDebugRecipeSerializers.FLYSWATTER_QUENCHING.value
 
-    companion object {
-        private fun fromShapedRecipe(recipe: ShapedRecipe): FlyswatterQuenchingShapedRecipe {
-            return recipe.run {
-                @Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS") // lie
-                FlyswatterQuenchingShapedRecipe(
-                    id = id,
-                    group = group,
-                    category = category(),
-                    width = width,
-                    height = height,
-                    recipeItems = ingredients,
-                    result = getResultItem(null),
-                    showNotification = showNotification(),
-                )
+    class Serializer : RecipeSerializer<FlyswatterQuenchingShapedRecipe> {
+        override fun codec(): MapCodec<FlyswatterQuenchingShapedRecipe> = CODEC
+
+        override fun streamCodec(): StreamCodec<RegistryFriendlyByteBuf, FlyswatterQuenchingShapedRecipe> = STREAM_CODEC
+
+        companion object {
+            private val CATEGORY_STREAM_CODEC: StreamCodec<RegistryFriendlyByteBuf, CraftingBookCategory> =
+                ByteBufCodecs.VAR_INT.map({ CraftingBookCategory.entries[it] }, CraftingBookCategory::ordinal).cast()
+
+            val CODEC: MapCodec<FlyswatterQuenchingShapedRecipe> = RecordCodecBuilder.mapCodec { instance ->
+                instance.group(
+                    Codec.STRING.optionalFieldOf("group", "").forGetter(ShapedRecipe::getGroup),
+                    CraftingBookCategory.CODEC.fieldOf("category").orElse(CraftingBookCategory.MISC).forGetter(ShapedRecipe::category),
+                    ShapedRecipePattern.MAP_CODEC.forGetter(FlyswatterQuenchingShapedRecipe::recipePattern),
+                    ItemStack.STRICT_CODEC.fieldOf("result").forGetter(FlyswatterQuenchingShapedRecipe::resultStack),
+                    Codec.BOOL.optionalFieldOf("show_notification", true).forGetter(ShapedRecipe::showNotification),
+                ).apply(instance, ::FlyswatterQuenchingShapedRecipe)
             }
-        }
-    }
 
-    class Serializer : ShapedRecipe.Serializer() {
-        override fun fromJson(recipeId: ResourceLocation, json: JsonObject): ShapedRecipe {
-            return fromShapedRecipe(super.fromJson(recipeId, json))
-        }
-
-        override fun fromNetwork(recipeId: ResourceLocation, buf: FriendlyByteBuf): ShapedRecipe {
-            return fromShapedRecipe(super.fromNetwork(recipeId, buf))
+            val STREAM_CODEC: StreamCodec<RegistryFriendlyByteBuf, FlyswatterQuenchingShapedRecipe> = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, ShapedRecipe::getGroup,
+                CATEGORY_STREAM_CODEC, ShapedRecipe::category,
+                ShapedRecipePattern.STREAM_CODEC, FlyswatterQuenchingShapedRecipe::recipePattern,
+                ItemStack.STREAM_CODEC, FlyswatterQuenchingShapedRecipe::resultStack,
+                ByteBufCodecs.BOOL, ShapedRecipe::showNotification,
+                ::FlyswatterQuenchingShapedRecipe,
+            )
         }
     }
 }

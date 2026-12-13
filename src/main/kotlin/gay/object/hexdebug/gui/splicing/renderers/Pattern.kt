@@ -1,8 +1,10 @@
 package gay.`object`.hexdebug.gui.splicing.renderers
 
-import at.petrak.hexcasting.api.casting.eval.SpecialPatterns
 import at.petrak.hexcasting.api.casting.iota.IotaType
 import at.petrak.hexcasting.api.casting.iota.PatternIota
+import at.petrak.hexcasting.api.casting.math.HexDir
+import at.petrak.hexcasting.api.casting.math.HexPattern
+import at.petrak.hexcasting.common.lib.hex.HexActions
 import at.petrak.hexcasting.client.render.drawLineSeq
 import at.petrak.hexcasting.client.render.findDupIndices
 import at.petrak.hexcasting.client.render.getCenteredPattern
@@ -18,9 +20,11 @@ import gay.`object`.hexdebug.config.HexDebugClientConfig
 import gay.`object`.hexdebug.gui.splicing.SplicingTableScreen
 import gay.`object`.hexdebug.utils.getWrapping
 import gay.`object`.hexdebug.utils.letPushPose
+import gay.`object`.hexdebug.utils.sigsEqual
 import gay.`object`.hexdebug.utils.simpleString
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.nbt.NbtOps
 
 class PatternRenderer(
     type: IotaType<*>,
@@ -28,7 +32,9 @@ class PatternRenderer(
     x: Int,
     y: Int,
 ) : SplicingTableIotaRenderer(type, iota, x, y) {
-    private val pattern = PatternIota.deserialize(iota.data).pattern
+    private val pattern = (IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, iota.tag).result().orElse(null) as? PatternIota)
+        ?.pattern
+        ?: HexPattern.fromAngleString("", HexDir.EAST)
 
     private val patternWidth = 16f
     private val patternHeight = 13f
@@ -54,7 +60,7 @@ class PatternRenderer(
 
     private val outer = if (
         HexDebugClientConfig.config.splicingTable.enableRainbowBrackets
-        && (pattern.sigsEqual(SpecialPatterns.INTROSPECTION) || pattern.sigsEqual(SpecialPatterns.RETROSPECTION))
+        && (pattern.sigsEqual(HexActions.OPEN_PAREN.value().prototype) || pattern.sigsEqual(HexActions.CLOSE_PAREN.value().prototype))
     ) {
         HexDebugClientConfig.config.splicingTable.rainbowBracketColors.getWrapping(iota.depth)
     } else {

@@ -1,6 +1,8 @@
 package gay.`object`.hexdebug.interop
 
 import at.petrak.hexcasting.common.lib.HexItems
+import dev.emi.emi.api.EmiEntrypoint
+import dev.emi.emi.api.EmiPlugin
 import dev.emi.emi.api.EmiRegistry
 import dev.emi.emi.api.stack.Comparison
 import dev.emi.emi.api.stack.EmiStack
@@ -11,8 +13,9 @@ import gay.`object`.hexdebug.items.FocusHolderBlockItem.Companion.setIotaStack
 import gay.`object`.hexdebug.registry.HexDebugBlocks
 import net.minecraft.world.item.ItemStack
 
-object HexDebugEmiPlugin {
-    fun register(registry: EmiRegistry) {
+@EmiEntrypoint
+object HexDebugEmiPlugin : EmiPlugin {
+    override fun register(registry: EmiRegistry) {
         // if a recipe calls for an empty focus holder, disallow filled, and vice versa
         registry.setDefaultComparison(
             HexDebugBlocks.FOCUS_HOLDER.item,
@@ -22,7 +25,7 @@ object HexDebugEmiPlugin {
         // show filled focus holder in sidebar
         registry.addEmiStack(EmiStack.of(
             ItemStack(HexDebugBlocks.FOCUS_HOLDER)
-                .setIotaStack(ItemStack(HexItems.FOCUS))
+                .setIotaStack(ItemStack(HexItems.FOCUS.get()))
         ))
 
         // screen exclusions for splicing table
