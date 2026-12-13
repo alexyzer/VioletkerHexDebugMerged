@@ -15,17 +15,17 @@ sealed interface HexDebugMessage
 
 sealed interface HexDebugMessageC2S : HexDebugMessage {
     fun sendToServer() {
-        HexDebugNetworking.CHANNEL.sendToServer(this)
+        HexDebugNetworking.sendToServer(this)
     }
 }
 
 sealed interface HexDebugMessageS2C : HexDebugMessage {
     fun sendToPlayer(player: ServerPlayer) {
-        HexDebugNetworking.CHANNEL.sendToPlayer(player, this)
+        HexDebugNetworking.sendToPlayer(player, this)
     }
 
     fun sendToPlayers(players: Iterable<ServerPlayer>) {
-        HexDebugNetworking.CHANNEL.sendToPlayers(players, this)
+        HexDebugNetworking.sendToPlayers(players, this)
     }
 }
 

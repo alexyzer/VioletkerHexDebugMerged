@@ -1,6 +1,7 @@
 package gay.`object`.hexdebug
 
 import gay.`object`.hexdebug.gui.splicing.SplicingTableScreen
+import gay.`object`.hexdebug.networking.HexDebugNetworking
 import gay.`object`.hexdebug.registry.*
 import gay.`object`.hexdebug.resources.splicing.SplicingTableIotasResourceReloadListener
 import net.neoforged.api.distmarker.Dist
@@ -11,6 +12,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent
 import net.neoforged.fml.loading.FMLEnvironment
 import net.neoforged.neoforge.capabilities.Capabilities
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory
@@ -40,6 +42,10 @@ class HexDebugNeoForge(modBus: IEventBus, modContainer: ModContainer) {
                     }
                 }
             }
+        }
+
+        modBus.addListener<RegisterPayloadHandlersEvent> { event ->
+            HexDebugNetworking.registerPayloads(event)
         }
 
         modBus.addListener<RegisterCapabilitiesEvent> { event ->
