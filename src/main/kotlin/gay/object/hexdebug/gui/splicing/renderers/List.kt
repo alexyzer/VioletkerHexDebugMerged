@@ -1,7 +1,6 @@
 package gay.`object`.hexdebug.gui.splicing.renderers
 
 import at.petrak.hexcasting.api.casting.iota.IotaType
-import at.petrak.hexcasting.api.utils.downcast
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRenderer
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRendererParser
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRendererProvider
@@ -10,7 +9,6 @@ import gay.`object`.hexdebug.api.splicing.SplicingTableIotaClientView
 import gay.`object`.hexdebug.gui.splicing.SplicingTableScreen
 import gay.`object`.hexdebug.utils.getAsIotaRendererProvider
 import net.minecraft.client.gui.GuiGraphics
-import net.minecraft.nbt.ListTag
 
 class ListRenderer(
     type: IotaType<*>,
@@ -24,9 +22,8 @@ class ListRenderer(
     }
 
     override fun buildTooltip(): SplicingTableIotaTooltipBuilder {
-        val listTag = iota.data!!.downcast(ListTag.TYPE)
         return super.buildTooltip()
-            .addAdvancedLine(SplicingTableScreen.tooltipText("length", listTag.size))
+            .addAdvancedLine(SplicingTableScreen.tooltipText("length", iotaView.iota.size()))
     }
 
     override fun setX(x: Int) {

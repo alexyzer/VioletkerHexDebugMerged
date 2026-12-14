@@ -14,7 +14,9 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.util.GsonHelper
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.minecraft.world.item.component.CustomData
+import ram.talia.moreiotas.api.casting.iota.ItemTypeIota
 
 class ItemRendererProvider(
     val itemPath: NbtPath,
@@ -27,26 +29,13 @@ class ItemRendererProvider(
 ) : SplicingTableIotaRendererProvider {
     override fun createRenderer(
         type: IotaType<*>,
-        iota: SplicingTableIotaClientView,
+        iotaView: SplicingTableIotaClientView,
         x: Int,
         y: Int
     ): SplicingTableIotaRenderer? {
-        val data = iota.data ?: return null
-
-        val item = itemPath.getResourceLocationOrNull(data)?.let(BuiltInRegistries.ITEM::getOrNull)
-            ?: blockPath?.getResourceLocationOrNull(data)?.let(BuiltInRegistries.BLOCK::getOrNull)
-            ?: return null
-
-        val count = countPath?.getIntOrNull(data) ?: 1
-
-        val tag = tagPath?.getOrNull(data) as? CompoundTag
-
-        val stack = ItemStack(item, count)
-        if (tag != null) {
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag))
+        return (iotaView.iota as ItemTypeIota).item.let {
+            if (it != Items.AIR) ItemRenderer(type, iotaView, x, y, it.defaultInstance) else null
         }
-
-        return ItemRenderer(type, iota, x, y, stack)
     }
 
     inner class ItemRenderer(

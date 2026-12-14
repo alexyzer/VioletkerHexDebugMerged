@@ -212,9 +212,6 @@ fun HexPattern.simpleString() = buildString {
 fun HexPattern?.sigsEqual(other: HexPattern?): Boolean =
     this?.signature == other?.signature
 
-fun getIotaTypeFromTag(tag: CompoundTag): IotaType<*>? =
-    ResourceLocation.tryParse(tag.getString("type"))?.let(HexIotaTypes.REGISTRY::get)
-
 val Color.fred get() = red.toFloat() / 255f
 val Color.fgreen get() = green.toFloat() / 255f
 val Color.fblue get() = blue.toFloat() / 255f

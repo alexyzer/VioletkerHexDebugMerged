@@ -1,6 +1,5 @@
 package gay.`object`.hexdebug.gui.splicing.widgets
 
-import at.petrak.hexcasting.api.casting.iota.IotaType
 import at.petrak.hexcasting.common.lib.hex.HexIotaTypes
 import com.google.common.cache.CacheBuilder
 import com.mojang.blaze3d.systems.RenderSystem
@@ -8,7 +7,6 @@ import gay.`object`.hexdebug.HexDebug
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRenderer
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaRenderers
 import gay.`object`.hexdebug.api.splicing.SplicingTableIotaClientView
-import gay.`object`.hexdebug.utils.getIotaTypeFromTag
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import java.util.*
@@ -60,7 +58,7 @@ abstract class BaseIotaButton(x: Int, y: Int) : HexagonButton(
         // don't enable the button or display anything if this index is out of range
         val iotaView = iotaView ?: return
 
-        val iotaType = getIotaTypeFromTag(iotaView.tag) ?: HexIotaTypes.GARBAGE.get()
+        val iotaType = iotaView.iota.type
 
         active = true
 

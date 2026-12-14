@@ -1,6 +1,5 @@
 package gay.object.hexdebug.api.client.splicing;
 
-import at.petrak.hexcasting.api.casting.iota.Iota;
 import at.petrak.hexcasting.api.casting.iota.IotaType;
 import at.petrak.hexcasting.common.lib.hex.HexIotaTypes;
 import gay.object.hexdebug.api.splicing.SplicingTableIotaClientView;
@@ -8,7 +7,6 @@ import gay.object.hexdebug.config.HexDebugClientConfig;
 import gay.object.hexdebug.gui.splicing.SplicingTableScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +16,7 @@ public abstract class SplicingTableIotaRenderer {
     @NotNull
     private final IotaType<?> type;
     @NotNull
-    private final SplicingTableIotaClientView iota;
+    private final SplicingTableIotaClientView iotaView;
     private int x;
     private int y;
 
@@ -27,12 +25,12 @@ public abstract class SplicingTableIotaRenderer {
 
     public SplicingTableIotaRenderer(
         @NotNull IotaType<?> type,
-        @NotNull SplicingTableIotaClientView iota,
+        @NotNull SplicingTableIotaClientView iotaView,
         int x,
         int y
     ) {
         this.type = type;
-        this.iota = iota;
+        this.iotaView = iotaView;
         this.x = x;
         this.y = y;
     }
@@ -43,8 +41,8 @@ public abstract class SplicingTableIotaRenderer {
     }
 
     @NotNull
-    public final SplicingTableIotaClientView getIota() {
-        return iota;
+    public final SplicingTableIotaClientView getIotaView() {
+        return iotaView;
     }
 
     public final int getX() {
@@ -117,22 +115,19 @@ public abstract class SplicingTableIotaRenderer {
             type == HexIotaTypes.PATTERN.get()
             || HexDebugClientConfig.getConfig().getSplicingTable().getShowNestedPatternNames()
         ) {
-            name = iota.display();
+            name = iotaView.display();
         } else {
-            name = IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, iota.tag())
-                .result()
-                .map(Iota::display)
-                .orElseGet(IotaType::brokenIota);
+            name = iotaView.iota().display();
         }
 
         var builder = new SplicingTableIotaTooltipBuilder(name)
-            .addDetailsLine(SplicingTableScreen.tooltipText("index", iota.index()));
+            .addDetailsLine(SplicingTableScreen.tooltipText("index", iotaView.index()));
 
         var typeKey = HexIotaTypes.REGISTRY.getKey(type);
         if (typeKey != null) {
             builder.addAdvancedLine(Component.literal(typeKey.toString()));
         }
 
-        return builder.addAdvancedLine(SplicingTableScreen.tooltipText("depth", iota.depth()));
+        return builder.addAdvancedLine(SplicingTableScreen.tooltipText("depth", iotaView.depth()));
     }
 }

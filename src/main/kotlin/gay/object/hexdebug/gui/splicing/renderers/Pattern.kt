@@ -2,13 +2,11 @@ package gay.`object`.hexdebug.gui.splicing.renderers
 
 import at.petrak.hexcasting.api.casting.iota.IotaType
 import at.petrak.hexcasting.api.casting.iota.PatternIota
-import at.petrak.hexcasting.api.casting.math.HexDir
-import at.petrak.hexcasting.api.casting.math.HexPattern
-import at.petrak.hexcasting.common.lib.hex.HexActions
 import at.petrak.hexcasting.client.render.drawLineSeq
 import at.petrak.hexcasting.client.render.findDupIndices
 import at.petrak.hexcasting.client.render.getCenteredPattern
 import at.petrak.hexcasting.client.render.makeZappy
+import at.petrak.hexcasting.common.lib.hex.HexActions
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
 import gay.`object`.hexdebug.api.client.splicing.SplicingTableIotaBackgroundType
@@ -24,17 +22,14 @@ import gay.`object`.hexdebug.utils.sigsEqual
 import gay.`object`.hexdebug.utils.simpleString
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.renderer.GameRenderer
-import net.minecraft.nbt.NbtOps
 
 class PatternRenderer(
     type: IotaType<*>,
-    iota: SplicingTableIotaClientView,
+    iotaView: SplicingTableIotaClientView,
     x: Int,
     y: Int,
-) : SplicingTableIotaRenderer(type, iota, x, y) {
-    private val pattern = (IotaType.TYPED_CODEC.parse(NbtOps.INSTANCE, iota.tag).result().orElse(null) as? PatternIota)
-        ?.pattern
-        ?: HexPattern.fromAngleString("", HexDir.EAST)
+) : SplicingTableIotaRenderer(type, iotaView, x, y) {
+    private val pattern = (iotaView.iota as PatternIota).pattern
 
     private val patternWidth = 16f
     private val patternHeight = 13f
@@ -62,7 +57,7 @@ class PatternRenderer(
         HexDebugClientConfig.config.splicingTable.enableRainbowBrackets
         && (pattern.sigsEqual(HexActions.OPEN_PAREN.value().prototype) || pattern.sigsEqual(HexActions.CLOSE_PAREN.value().prototype))
     ) {
-        HexDebugClientConfig.config.splicingTable.rainbowBracketColors.getWrapping(iota.depth)
+        HexDebugClientConfig.config.splicingTable.rainbowBracketColors.getWrapping(iotaView.depth)
     } else {
         0xd2c8c8
     } or 0xff_000000.toInt()
